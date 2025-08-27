@@ -27,17 +27,28 @@
     name: "{{ dependencies }}"
     state: present
 
-- name: Add Kubernetes gpg key 
-  apt_key: 
-    url: https://packages.cloud.google.com/apt/doc/apt-key.gpg
+- name: Ensure keyrings directory exists
+  file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: '0755'
 
-- name: Add Kubernetes repository 
-  apt_repository:
-    repo: deb http://apt.kubernetes.io/ kubernetes-xenial main
-    update_cache: True 
+- name: Download and dearmor Kubernetes GPG key
+  ansible.builtin.shell: |
+    curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.33/deb/Release.key | sudo gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg
+    sudo chmod 644 /etc/apt/keyrings/kubernetes-apt-keyring.gpg  
+  args:
+    creates: /etc/apt/keyrings/kubernetes-apt-keyring.gpg
+
+- name: Add Kubernetes apt repository
+  ansible.builtin.apt_repository:
+    repo: "deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v1.33/deb/ /"
+    filename: kubernetes
+    state: present
+    update_cache: yes
 
 - set_fact:
-    k8s_version: 1.26.0-00
+    k8s_version: 1.33.4-1.1
 
 - name: Install kubernetes packages 
   apt:
